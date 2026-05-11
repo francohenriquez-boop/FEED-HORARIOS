@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TurnoManager PRO — ARBA</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ────────────────────────────── */
+/* TOKENS */
+/* ────────────────────────────── */
+:root {
+  --bg:       #070a10;
+  --surface:  #0e1219;
+  --surface2: #141824;
+  --surface3: #1c2235;
+  --border:   #252d42;
+  --border2:  #2e3a54;
+  --accent:   #3b82f6;
+  --accent2:  #f97316;
+  --mañana:   #fbbf24;
+  --tarde:    #38bdf8;
+  --noche:    #a78bfa;
+  --text:     #e2e8f0;
+  --text2:    #94a3b8;
+  --text3:    #4b5e7a;
+  --success:  #22c55e;
+  --danger:   #ef4444;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Space Grotesk', sans-serif;
+  --display: 'Bebas Neue', cursive;
+
+  --arba01: #3b82f6;
+  --arba02: #10b981;
+  --arba04: #f97316;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeIn   { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideIn  { from{opacity:0;transform:translateX(-12px)} to{opacity:1;transform:translateX(0)} }
+@keyframes scaleIn  { from{opacity:0;transform:scale(0.94)} to{opacity:1;transform:scale(1)} }
+@keyframes shimmer  { 0%{background-position:200% center} 100%{background-position:-200% center} }
+@keyframes pulse    { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes spin     { to{transform:rotate(360deg)} }
+@keyframes barGrow  { from{width:0} to{width:var(--w)} }
+
+.anim-fade  { animation: fadeIn  .35s ease both; }
+.anim-slide { animation: slideIn .3s ease both; }
+.anim-scale { animation: scaleIn .3s cubic-bezier(.34,1.26,.64,1) both; }
+
+/* stagger children */
+.stagger > *:nth-child(1){animation-delay:.04s}
+.stagger > *:nth-child(2){animation-delay:.08s}
+.stagger > *:nth-child(3){animation-delay:.12s}
+.stagger > *:nth-child(4){animation-delay:.16s}
+.stagger > *:nth-child(5){animation-delay:.20s}
+.stagger > *:nth-child(6){animation-delay:.24s}
+.stagger > *:nth-child(7){animation-delay:.28s}
+
+/* ── LOGIN ── */
+#loginScreen {
+  position:fixed;inset:0;
+  background: radial-gradient(ellipse at 30% 40%, #1a2540 0%, var(--bg) 60%);
+  display:flex;align-items:center;justify-content:center;
+  z-index:9999;
+  transition: opacity .5s ease, transform .5s ease;
+}
+#loginScreen.hidden { opacity:0; transform:scale(1.04); pointer-events:none; }
+
+.login-card {
+  width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 24px;
+  padding: 48px 40px;
+  animation: scaleIn .5s cubic-bezier(.34,1.26,.64,1);
+  position:relative;
+  overflow:hidden;
+}
+.login-card::before {
+  content:'';position:absolute;top:-60px;right:-60px;
+  width:200px;height:200px;
+  background: radial-gradient(circle, rgba(59,130,246,.18) 0%, transparent 70%);
+  pointer-events:none;
+}
+.login-brand {
+  text-align:center;
+  margin-bottom:36px;
+}
+.login-brand .logo-big {
+  font-family: var(--display);
+  font-size:2.8rem;
+  letter-spacing:.1em;
+  background: linear-gradient(135deg, var(--accent), #60a5fa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.login-brand .tagline {
+  font-size:.75rem;
+  color: var(--text3);
+  font-family: var(--mono);
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  margin-top:4px;
+}
+
+.user-selector {
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  margin-bottom:24px;
+}
+.user-btn {
+  padding:16px 12px;
+  border-radius:12px;
+  border:2px solid var(--border);
+  background:var(--surface2);
+  color:var(--text2);
+  cursor:pointer;
+  text-align:center;
+  font-family:var(--sans);
+  transition:all .2s;
+}
+.user-btn:hover { border-color:var(--accent); color:var(--text); }
+.user-btn.selected { border-color:var(--accent); background:rgba(59,130,246,.12); color:var(--accent); }
+.user-btn .u-icon { font-size:1.6rem; display:block; margin-bottom:6px; }
+.user-btn .u-name { font-size:.82rem; font-weight:600; }
+.user-btn .u-role { font-size:.65rem; color:var(--text3); font-family:var(--mono); margin-top:2px; }
+
+.login-input {
+  width:100%;
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:12px 16px;
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:.9rem;
+  outline:none;
+  margin-bottom:16px;
+  transition:border-color .2s;
+}
+.login-input:focus { border-color:var(--accent); }
+
+.login-btn {
+  width:100%;
+  padding:14px;
+  border-radius:10px;
+  border:none;
+  background: linear-gradient(135deg, var(--accent), #1d4ed8);
+  color:#fff;
+  font-family:var(--sans);
+  font-size:.9rem;
+  font-weight:700;
+  cursor:pointer;
+  letter-spacing:.04em;
+  transition:all .2s;
+}
+.login-btn:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(59,130,246,.35); }
+.login-err { color:var(--danger); font-size:.75rem; text-align:center; margin-top:8px; min-height:16px; }
+
+/* ── APP SHELL ── */
+#appShell { display:flex;flex-direction:column;height:100vh; opacity:0; transition:opacity .4s; }
+#appShell.visible { opacity:1; }
+
+/* ── TOPBAR ── */
+.topbar {
+  height:56px;
+  background: var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;
+  padding:0 20px;
+  gap:16px;
+  flex-shrink:0;
+  position:relative;
+  z-index:50;
+}
+.topbar-logo {
+  font-family:var(--display);
+  font-size:1.5rem;
+  letter-spacing:.08em;
+  background:linear-gradient(135deg,var(--accent),#60a5fa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  flex-shrink:0;
+  cursor:pointer;
+}
+.topbar-logo span { font-size:.55rem; font-family:var(--mono); vertical-align:middle; color:var(--text3); -webkit-text-fill-color:var(--text3); }
+
+.sucursal-tabs {
+  display:flex;gap:4px;
+  background:var(--surface2);
+  padding:4px;
+  border-radius:10px;
+  margin-left:8px;
+}
+.suc-tab {
+  padding:5px 14px;
+  border-radius:7px;
+  border:none;
+  font-family:var(--sans);
+  font-size:.75rem;font-weight:600;
+  cursor:pointer;
+  transition:all .2s;
+  background:transparent;
+  color:var(--text2);
+  display:flex;align-items:center;gap:6px;
+}
+.suc-tab .dot { width:7px;height:7px;border-radius:50%; transition:all .2s; }
+.suc-tab:hover { color:var(--text); }
+.suc-tab.active { background:var(--surface3); color:var(--text); }
+
+.topbar-right { margin-left:auto; display:flex;align-items:center;gap:10px; }
+
+.badge-role {
+  padding:3px 10px;
+  border-radius:6px;
+  font-size:.65rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  font-family:var(--mono);
+}
+.badge-role.admin { background:rgba(59,130,246,.15); color:var(--accent); border:1px solid rgba(59,130,246,.3); }
+.badge-role.viewer { background:rgba(148,163,184,.1); color:var(--text2); border:1px solid var(--border); }
+
+.topbar-user {
+  display:flex;align-items:center;gap:8px;
+  font-size:.8rem;color:var(--text2);
+}
+.avatar-sm {
+  width:30px;height:30px;
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.75rem;font-weight:700;
+  background:var(--accent);color:#fff;
+}
+
+.btn {
+  padding:7px 14px;
+  border-radius:8px;
+  border:none;
+  font-family:var(--sans);
+  font-size:.75rem;font-weight:600;
+  cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  transition:all .15s;
+}
+.btn-primary { background:var(--accent);color:#fff; }
+.btn-primary:hover { background:#60a5fa;transform:translateY(-1px); }
+.btn-secondary { background:var(--surface2);color:var(--text2);border:1px solid var(--border); }
+.btn-secondary:hover { border-color:var(--accent);color:var(--accent); }
+.btn-orange { background:var(--accent2);color:#fff; }
+.btn-orange:hover { background:#fb923c; }
+.btn-danger { background:transparent;color:var(--danger);border:1px solid rgba(239,68,68,.4); }
+.btn-danger:hover { background:var(--danger);color:#fff; }
+.btn-sm { padding:5px 10px;font-size:.7rem; }
+.btn-ghost { background:transparent;color:var(--text2);border:1px solid var(--border); }
+.btn-ghost:hover { color:var(--text);border-color:var(--border2); }
+
+/* ── BODY LAYOUT ── */
+.app-body {
+  display:flex;
+  flex:1;
+  overflow:hidden;
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width:240px;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  flex-shrink:0;
+  overflow:hidden;
+  transition:width .3s ease;
+}
+.sidebar-header {
+  padding:12px 12px 8px;
+  border-bottom:1px solid var(--border);
+}
+.search-box {
+  width:100%;background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:7px 12px;
+  color:var(--text);font-family:var(--mono);font-size:.75rem;
+  outline:none;transition:border-color .2s;
+}
+.search-box:focus{border-color:var(--accent);}
+.search-box::placeholder{color:var(--text3);}
+
+.sidebar-section-title {
+  font-size:.6rem;font-weight:700;
+  color:var(--text3);letter-spacing:.12em;text-transform:uppercase;
+  padding:8px 12px 4px;
+}
+.staff-list { flex:1;overflow-y:auto;padding:4px 8px; }
+.staff-list::-webkit-scrollbar{width:3px;}
+.staff-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.staff-item {
+  padding:8px 10px;border-radius:8px;
+  cursor:pointer;display:flex;align-items:center;gap:8px;
+  transition:all .15s;
+  border:1px solid transparent;
+  margin-bottom:3px;
+  animation: fadeIn .3s ease both;
+}
+.staff-item:hover{background:var(--surface2);}
+.staff-item.active{background:var(--surface2);border-color:rgba(59,130,246,.4);}
+
+.staff-avatar {
+  width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.68rem;font-weight:700;flex-shrink:0;
+}
+.staff-info{flex:1;min-width:0;}
+.staff-name{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.staff-role{font-size:.62rem;color:var(--text3);font-family:var(--mono);}
+.staff-hrs{font-size:.62rem;font-family:var(--mono);font-weight:600;flex-shrink:0;}
+.staff-actions{display:flex;gap:3px;opacity:0;transition:opacity .15s;}
+.staff-item:hover .staff-actions{opacity:1;}
+
+.icon-btn {
+  width:22px;height:22px;border:none;border-radius:4px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:.68rem;transition:all .15s;
+  background:transparent;color:var(--text3);
+}
+.icon-btn:hover{background:var(--border);color:var(--text);}
+.icon-btn.del:hover{background:var(--danger);color:#fff;}
+
+.sidebar-add-btn {
+  margin:8px;
+}
+
+/* ── MAIN AREA ── */
+.main-area {
+  flex:1;display:flex;flex-direction:column;overflow:hidden;
+}
+
+/* NAV TABS */
+.nav-bar {
+  padding:0 20px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+  flex-shrink:0;
+  height:46px;
+}
+.nav-tab {
+  padding:6px 14px;
+  border-radius:8px;
+  border:none;
+  font-family:var(--sans);font-size:.75rem;font-weight:600;
+  cursor:pointer;transition:all .2s;
+  background:transparent;color:var(--text3);
+  display:flex;align-items:center;gap:6px;
+  position:relative;
+}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{background:var(--surface2);color:var(--accent);}
+.nav-tab.active::after {
+  content:'';position:absolute;bottom:-1px;left:14px;right:14px;
+  height:2px;background:var(--accent);border-radius:2px 2px 0 0;
+}
+
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+
+.day-tabs{display:flex;gap:2px;}
+.day-tab{
+  padding:4px 10px;border-radius:6px;border:none;
+  font-family:var(--sans);font-size:.68rem;font-weight:700;
+  cursor:pointer;transition:all .15s;
+  background:transparent;color:var(--text3);
+}
+.day-tab.active{background:var(--surface3);color:var(--text);}
+.day-tab:hover:not(.active){color:var(--text2);}
+
+/* STATS BAR */
+.stats-bar {
+  display:flex;gap:16px;padding:6px 20px;
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+  overflow-x:auto;flex-shrink:0;
+}
+.stats-bar::-webkit-scrollbar{display:none;}
+.stat-chip {
+  display:flex;align-items:center;gap:5px;
+  white-space:nowrap;font-size:.68rem;
+  color:var(--text3);font-family:var(--mono);
+  padding:3px 10px;border-radius:6px;
+  background:var(--surface2);border:1px solid var(--border);
+}
+.stat-chip .val{color:var(--text);font-weight:600;}
+
+/* ── CONTENT WRAPPER ── */
+.content-area {
+  flex:1;overflow:auto;padding:20px;
+}
+.content-area::-webkit-scrollbar{width:5px;}
+.content-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* ── WEEK GRID ── */
+.week-grid {
+  display:grid;
+  grid-template-columns:160px repeat(7,1fr) 72px;
+  gap:2px;
+  min-width:900px;
+}
+.g-header {
+  background:var(--surface2);padding:8px 10px;
+  border-radius:6px;font-size:.62rem;font-weight:700;
+  text-align:center;letter-spacing:.05em;
+  color:var(--accent);
+}
+.g-header.staff-h{text-align:left;color:var(--text3);}
+.g-staff-cell {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:7px 10px;
+  display:flex;align-items:center;gap:7px;
+}
+.g-cell {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:4px;
+  min-height:68px;display:flex;flex-direction:column;gap:3px;
+  cursor:pointer;transition:border-color .15s,background .15s;
+}
+.g-cell:hover{border-color:var(--accent);background:rgba(59,130,246,.04);}
+.g-cell.readonly{cursor:default;}
+.g-cell.readonly:hover{border-color:var(--border);background:var(--surface);}
+.g-total {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;padding:5px;
+}
+.shift-chip {
+  border-radius:4px;padding:3px 6px;
+  font-size:.6rem;font-weight:600;font-family:var(--mono);
+  display:flex;align-items:center;justify-content:space-between;gap:3px;
+  animation:scaleIn .2s ease;
+}
+.shift-chip.mañana{background:rgba(251,191,36,.12);color:var(--mañana);border:1px solid rgba(251,191,36,.25);}
+.shift-chip.tarde{background:rgba(56,189,248,.12);color:var(--tarde);border:1px solid rgba(56,189,248,.25);}
+.shift-chip.noche{background:rgba(167,139,250,.12);color:var(--noche);border:1px solid rgba(167,139,250,.25);}
+.shift-remove{cursor:pointer;opacity:.5;font-size:.65rem;background:none;border:none;color:inherit;padding:0;line-height:1;transition:opacity .15s;}
+.shift-remove:hover{opacity:1;}
+.add-hint{font-size:.55rem;color:var(--border);text-align:center;margin:auto;}
+.g-cell:hover .add-hint{color:var(--text3);}
+
+/* ── DAY VIEW ── */
+.day-grid {
+  display:grid;
+  grid-template-columns:160px repeat(3,1fr);
+  gap:2px;min-width:560px;
+}
+.turno-h{padding:10px 12px;border-radius:8px;text-align:center;font-size:.7rem;font-weight:700;letter-spacing:.06em;}
+.turno-h.mañana{background:rgba(251,191,36,.08);color:var(--mañana);border:1px solid rgba(251,191,36,.2);}
+.turno-h.tarde{background:rgba(56,189,248,.08);color:var(--tarde);border:1px solid rgba(56,189,248,.2);}
+.turno-h.noche{background:rgba(167,139,250,.08);color:var(--noche);border:1px solid rgba(167,139,250,.2);}
+.day-cell{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px;min-height:56px;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:3px;}
+.day-cell:hover{border-color:var(--accent);}
+.day-cell.readonly{cursor:default;}
+.day-cell.readonly:hover{border-color:var(--border);}
+
+/* ── MONTHLY CALENDAR ── */
+.cal-grid {
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:4px;
+}
+.cal-day-header{
+  text-align:center;font-size:.65rem;font-weight:700;
+  color:var(--text3);letter-spacing:.08em;text-transform:uppercase;
+  padding:6px 0;
+}
+.cal-day {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:8px;min-height:90px;padding:6px;
+  cursor:pointer;transition:all .2s;
+  position:relative;overflow:hidden;
+}
+.cal-day:hover{border-color:var(--accent);background:rgba(59,130,246,.04);}
+.cal-day.other-month{opacity:.35;}
+.cal-day.today{border-color:var(--accent);box-shadow:0 0 0 1px rgba(59,130,246,.3);}
+.cal-day.readonly{cursor:default;}
+.cal-day.readonly:hover{border-color:var(--border);background:var(--surface);}
+.cal-num{
+  font-size:.72rem;font-weight:700;
+  color:var(--text2);margin-bottom:4px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.cal-num.today-num{
+  color:#fff;
+  background:var(--accent);width:20px;height:20px;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:.65rem;
+}
+.cal-shift-pill {
+  border-radius:3px;padding:2px 5px;
+  font-size:.55rem;font-weight:600;font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  margin-bottom:2px;
+  animation:fadeIn .2s ease;
+}
+.cal-shift-pill.mañana{background:rgba(251,191,36,.15);color:var(--mañana);}
+.cal-shift-pill.tarde{background:rgba(56,189,248,.15);color:var(--tarde);}
+.cal-shift-pill.noche{background:rgba(167,139,250,.15);color:var(--noche);}
+.cal-more{font-size:.55rem;color:var(--text3);font-family:var(--mono);}
+
+/* ── DASHBOARD ── */
+.dashboard {
+  display:flex;flex-direction:column;gap:20px;
+}
+.kpi-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+.kpi-card {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:18px 16px;
+  position:relative;overflow:hidden;
+  animation:fadeIn .4s ease both;
+  transition:transform .2s,border-color .2s;
+}
+.kpi-card:hover{transform:translateY(-2px);border-color:var(--border2);}
+.kpi-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--kpi-color, var(--accent));
+}
+.kpi-icon{font-size:1.3rem;margin-bottom:10px;line-height:1;}
+.kpi-val{font-size:2rem;font-weight:700;letter-spacing:-.04em;color:var(--kpi-color,var(--text));}
+.kpi-label{font-size:.65rem;color:var(--text3);font-family:var(--mono);margin-top:3px;text-transform:uppercase;letter-spacing:.08em;}
+.kpi-sub{font-size:.65rem;color:var(--text3);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);}
+
+.dash-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.dash-row.three{grid-template-columns:2fr 1fr 1fr;}
+.chart-card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:18px;animation:fadeIn .4s ease both;}
+.chart-title{font-size:.62rem;font-weight:700;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px;}
+
+/* Donut */
+.donut-wrap{display:flex;align-items:center;gap:18px;margin-top:8px;}
+.donut-legend{display:flex;flex-direction:column;gap:8px;}
+.donut-legend-item{display:flex;align-items:center;gap:7px;font-size:.7rem;}
+.donut-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;}
+
+/* Bar */
+.bar-chart{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:10px;}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;}
+.bar-fill{width:100%;border-radius:4px 4px 0 0;min-height:3px;transition:height .6s cubic-bezier(.34,1.26,.64,1);}
+.bar-label{font-size:.52rem;color:var(--text3);font-family:var(--mono);text-align:center;}
+.bar-val{font-size:.58rem;font-weight:700;font-family:var(--mono);}
+
+/* Hours table */
+.hours-table{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.htable-header{
+  display:grid;grid-template-columns:1fr 50px 50px 50px 70px 80px;
+  padding:8px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+  font-size:.58rem;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;
+}
+.htable-row{
+  display:grid;grid-template-columns:1fr 50px 50px 50px 70px 80px;
+  padding:9px 14px;border-bottom:1px solid var(--border);
+  align-items:center;transition:background .12s;
+}
+.htable-row:last-child{border-bottom:none;}
+.htable-row:hover{background:rgba(255,255,255,.02);}
+.hbar-wrap{width:100%;height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:3px;}
+.hbar-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+.hcell{font-family:var(--mono);font-size:.72rem;text-align:right;}
+.hcell.total{font-weight:700;color:var(--accent);}
+
+/* Coverage grid */
+.cov-grid{display:grid;grid-template-columns:70px repeat(7,1fr);gap:3px;margin-top:8px;}
+.cov-header{font-size:.58rem;font-weight:700;color:var(--text3);text-align:center;padding:3px 0;letter-spacing:.05em;}
+.cov-label{font-size:.58rem;color:var(--text3);display:flex;align-items:center;font-family:var(--mono);}
+.cov-cell{border-radius:5px;height:26px;display:flex;align-items:center;justify-content:center;font-size:.58rem;font-weight:700;font-family:var(--mono);transition:all .3s;}
+
+/* Sucursal compare */
+.suc-compare{display:flex;flex-direction:column;gap:8px;}
+.suc-row{display:flex;align-items:center;gap:10px;}
+.suc-name{font-size:.72rem;font-weight:600;width:70px;flex-shrink:0;}
+.suc-bar-track{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden;}
+.suc-bar-fill{height:100%;border-radius:4px;transition:width .6s cubic-bezier(.34,1.26,.64,1);}
+.suc-val{font-family:var(--mono);font-size:.7rem;color:var(--text2);width:40px;text-align:right;flex-shrink:0;}
+
+/* ── STATS PANEL ── */
+.stats-panel{flex:1;overflow-y:auto;padding:20px;}
+.stats-panel::-webkit-scrollbar{width:4px;}
+.stats-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* ── MODAL ── */
+.modal-overlay {
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.75);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;
+  backdrop-filter:blur(6px);
+  opacity:0;pointer-events:none;
+  transition:opacity .25s;
+}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal {
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:18px;padding:26px;
+  width:420px;max-width:95vw;
+  transform:scale(.94) translateY(8px);
+  transition:transform .3s cubic-bezier(.34,1.26,.64,1);
+  max-height:90vh;overflow-y:auto;
+}
+.modal::-webkit-scrollbar{width:3px;}
+.modal-overlay.open .modal{transform:scale(1) translateY(0);}
+.modal-title{font-size:1rem;font-weight:700;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;}
+.modal-close{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text3);cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.modal-close:hover{border-color:var(--accent);color:var(--text);}
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-size:.62rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:5px;}
+.form-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--mono);font-size:.82rem;outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:var(--accent);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.shift-selector{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+.shift-option{padding:9px 6px;border-radius:8px;border:2px solid transparent;cursor:pointer;text-align:center;font-size:.65rem;font-weight:700;font-family:var(--mono);transition:all .2s;}
+.shift-option.mañana{background:rgba(251,191,36,.06);color:var(--mañana);}
+.shift-option.tarde{background:rgba(56,189,248,.06);color:var(--tarde);}
+.shift-option.noche{background:rgba(167,139,250,.06);color:var(--noche);}
+.shift-option.selected.mañana{border-color:var(--mañana);background:rgba(251,191,36,.18);}
+.shift-option.selected.tarde{border-color:var(--tarde);background:rgba(56,189,248,.18);}
+.shift-option.selected.noche{border-color:var(--noche);background:rgba(167,139,250,.18);}
+.shift-option:hover{transform:translateY(-1px);}
+.modal-footer{display:flex;gap:8px;margin-top:20px;justify-content:flex-end;}
+.color-options{display:flex;gap:7px;flex-wrap:wrap;}
+.color-opt{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .15s;}
+.color-opt:hover{transform:scale(1.2);}
+.color-opt.selected{border-color:#fff;transform:scale(1.1);}
+
+/* ── TOAST ── */
+.toast {
+  position:fixed;bottom:24px;right:24px;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:10px;padding:11px 16px;
+  font-size:.78rem;font-weight:600;
+  display:flex;align-items:center;gap:8px;
+  z-index:9999;
+  transform:translateY(20px);opacity:0;
+  transition:all .3s cubic-bezier(.34,1.26,.64,1);
+  pointer-events:none;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-color:var(--success);color:var(--success);}
+.toast.error{border-color:var(--danger);color:var(--danger);}
+.toast.info{border-color:var(--accent);color:var(--accent);}
+
+/* ── EMPTY ── */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3);}
+.empty-state .big{font-size:2.5rem;margin-bottom:10px;}
+.empty-state p{font-size:.82rem;}
+
+/* ── VIEWER LOCK ── */
+.viewer-lock{display:flex;align-items:center;gap:6px;font-size:.7rem;color:var(--text3);font-family:var(--mono);padding:4px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;}
+
+/* file input */
+#xlsxInput{display:none;}
+
+/* month nav */
+.month-nav{display:flex;align-items:center;gap:8px;}
+.month-label{font-family:var(--mono);font-size:.8rem;color:var(--text2);min-width:150px;text-align:center;}
+
+/* Sucursal badge */
+.suc-badge{padding:2px 8px;border-radius:5px;font-size:.6rem;font-weight:700;font-family:var(--mono);}
+.suc-badge.s01{background:rgba(59,130,246,.15);color:var(--arba01);}
+.suc-badge.s02{background:rgba(16,185,129,.15);color:var(--arba02);}
+.suc-badge.s04{background:rgba(249,115,22,.15);color:var(--arba04);}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- LOGIN SCREEN -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="logo-big">TURNO<span style="color:var(--accent2)">MGR</span></div>
+      <div class="tagline">Sistema de Gestión de Horarios — ARBA</div>
+    </div>
+
+    <div class="form-label" style="margin-bottom:10px;">Seleccionar perfil</div>
+    <div class="user-selector" id="userSelector">
+      <div class="user-btn selected" onclick="selectUser('admin', this)">
+        <span class="u-icon">👔</span>
+        <div class="u-name">Administrador</div>
+        <div class="u-role">Acceso total</div>
+      </div>
+      <div class="user-btn" onclick="selectUser('viewer', this)">
+        <span class="u-icon">👁</span>
+        <div class="u-name">Solo Lectura</div>
+        <div class="u-role">Sin modificaciones</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="login-input" type="password" id="loginPass" placeholder="Ingresar contraseña..." onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Ingresar →</button>
+    <div class="login-err" id="loginErr"></div>
+    <div style="margin-top:16px;font-size:.62rem;color:var(--text3);text-align:center;font-family:var(--mono);">
+      Admin: <strong>admin123</strong> · Solo lectura: <strong>view123</strong>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- APP SHELL -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="appShell">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo" onclick="goHome()">TURNO<span>MGR</span></div>
+
+    <div class="sucursal-tabs" id="sucTabs">
+      <button class="suc-tab active" onclick="setSucursal('ARBA01',this)">
+        <div class="dot" style="background:var(--arba01)"></div>ARBA 01
+      </button>
+      <button class="suc-tab" onclick="setSucursal('ARBA02',this)">
+        <div class="dot" style="background:var(--arba02)"></div>ARBA 02
+      </button>
+      <button class="suc-tab" onclick="setSucursal('ARBA04',this)">
+        <div class="dot" style="background:var(--arba04)"></div>ARBA 04
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <div id="lockBadge"></div>
+      <div id="adminActions" style="display:flex;gap:8px;align-items:center;">
+        <input type="file" id="xlsxInput" accept=".xlsx,.xls,.csv" onchange="importFile(event)">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('xlsxInput').click()">📥 Importar</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn btn-ghost btn-sm" onclick="resetAll()">🗑 Reset</button>
+        <button class="btn btn-orange btn-sm" onclick="openAddShiftModal()">＋ Turno</button>
+        <button class="btn btn-primary btn-sm" onclick="openAddStaffModal()">＋ Personal</button>
+      </div>
+      <div class="topbar-user">
+        <div class="avatar-sm" id="topAvatar">?</div>
+        <span id="topUserName">—</span>
+        <div class="badge-role" id="topRoleBadge">—</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="app-body">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <input class="search-box" type="text" placeholder="Buscar personal..." oninput="filterStaff(this.value)" id="searchInput">
+      </div>
+      <div class="sidebar-section-title">Personal — <span id="sidebarSucLabel">ARBA 01</span></div>
+      <div class="staff-list" id="staffList"></div>
+      <div class="sidebar-add-btn" id="sidebarAddBtn">
+        <button class="btn btn-secondary" style="width:100%;justify-content:center;font-size:.72rem;" onclick="openAddStaffModal()">＋ Agregar Personal</button>
+      </div>
+    </div>
+
+    <!-- MAIN -->
+    <div class="main-area">
+
+      <!-- NAV BAR -->
+      <div class="nav-bar">
+        <button class="nav-tab active" onclick="setView('week',this)">📅 Semana</button>
+        <button class="nav-tab" onclick="setView('day',this)">📋 Por Día</button>
+        <button class="nav-tab" onclick="setView('month',this)">🗓 Mes</button>
+        <button class="nav-tab" onclick="setView('dashboard',this)">📊 Dashboard</button>
+
+        <div id="dayTabsWrap" class="nav-right" style="display:none;">
+          <div class="day-tabs">
+            <button class="day-tab active" onclick="setDay(0,this)">Lun</button>
+            <button class="day-tab" onclick="setDay(1,this)">Mar</button>
+            <button class="day-tab" onclick="setDay(2,this)">Mié</button>
+            <button class="day-tab" onclick="setDay(3,this)">Jue</button>
+            <button class="day-tab" onclick="setDay(4,this)">Vie</button>
+            <button class="day-tab" onclick="setDay(5,this)">Sáb</button>
+            <button class="day-tab" onclick="setDay(6,this)">Dom</button>
+          </div>
+        </div>
+
+        <div id="weekNavWrap" class="nav-right">
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(-1)">← Ant</button>
+          <span class="month-label" id="weekLabel"></span>
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(1)">Sig →</button>
+          <button class="btn btn-secondary btn-sm" onclick="goToToday()">Hoy</button>
+        </div>
+
+        <div id="monthNavWrap" class="nav-right" style="display:none;">
+          <button class="btn btn-ghost btn-sm" onclick="changeMonth(-1)">← Ant</button>
+          <span class="month-label" id="monthLabel"></span>
+          <button class="btn btn-ghost btn-sm" onclick="changeMonth(1)">Sig →</button>
+          <button class="btn btn-secondary btn-sm" onclick="goToToday()">Hoy</button>
+        </div>
+      </div>
+
+      <!-- STATS BAR -->
+      <div class="stats-bar" id="statsBar"></div>
+
+      <!-- CONTENT -->
+      <div class="content-area" id="contentArea">
+        <!-- rendered here -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- MODALS -->
+<!-- ═══════════════════════════════════════════ -->
+
+<!-- Staff Modal -->
+<div class="modal-overlay" id="staffModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="staffModalTitle">Nuevo Personal</span>
+      <button class="modal-close" onclick="closeModal('staffModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nombre Completo</label>
+      <input class="form-input" type="text" id="staffName" placeholder="Ej: Juan García">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Puesto / Rol</label>
+      <input class="form-input" type="text" id="staffRole" placeholder="Ej: Cajero, Supervisor">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Color</label>
+      <div class="color-options" id="colorPicker"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('staffModal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveStaff()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shift Modal -->
+<div class="modal-overlay" id="shiftModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="shiftModalTitle">Agregar Turno</span>
+      <button class="modal-close" onclick="closeModal('shiftModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Personal</label>
+      <select class="form-input" id="shiftStaff"><option value="">— Seleccionar —</option></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Día</label>
+      <select class="form-input" id="shiftDay">
+        <option value="0">Lunes</option><option value="1">Martes</option>
+        <option value="2">Miércoles</option><option value="3">Jueves</option>
+        <option value="4">Viernes</option><option value="5">Sábado</option>
+        <option value="6">Domingo</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Turno</label>
+      <div class="shift-selector">
+        <div class="shift-option mañana" onclick="selectShiftType('mañana',this)">🌅 MAÑANA<br><small>06–14h</small></div>
+        <div class="shift-option tarde"  onclick="selectShiftType('tarde',this)">☀️ TARDE<br><small>14–22h</small></div>
+        <div class="shift-option noche"  onclick="selectShiftType('noche',this)">🌙 NOCHE<br><small>22–06h</small></div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Inicio</label>
+        <input class="form-input" type="time" id="shiftStart">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fin</label>
+        <input class="form-input" type="time" id="shiftEnd">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notas</label>
+      <input class="form-input" type="text" id="shiftNotes" placeholder="Ej: Guardia, horas extra...">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('shiftModal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveShift()">Guardar Turno</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- SCRIPTS -->
+<!-- ═══════════════════════════════════════════ -->
+<script>
+/* ═══════════════════ CONSTANTS ═══════════════════ */
+const COLORS=['#3b82f6','#10b981','#f97316','#ef4444','#a78bfa','#f472b6','#34d399','#fbbf24','#60a5fa','#fb7185'];
+const DAYS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const DAYS_SHORT=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const SUCURSALES=['ARBA01','ARBA02','ARBA04'];
+const SUC_COLORS={ARBA01:'#3b82f6',ARBA02:'#10b981',ARBA04:'#f97316'};
+const SHIFT_DEF={mañana:{start:'06:00',end:'14:00'},tarde:{start:'14:00',end:'22:00'},noche:{start:'22:00',end:'06:00'}};
+const USERS={
+  admin:  {pass:'admin123',name:'Administrador',role:'admin',  icon:'👔'},
+  viewer: {pass:'view123', name:'Solo Lectura',  role:'viewer', icon:'👁'},
+};
+const LS_KEY='turnoMgrPro_v2';
+
+/* ═══════════════════ DEFAULT DATA ═══════════════════ */
+const DEFAULT_DATA = {
+  ARBA01:{
+    staff:[
+      {id:1,name:'María González',role:'Supervisora',color:'#3b82f6'},
+      {id:2,name:'Carlos López',  role:'Cajero',     color:'#10b981'},
+      {id:3,name:'Ana Martínez',  role:'Operaria',   color:'#f97316'},
+    ],
+    shifts:[
+      {id:101,staffId:1,dayIndex:0,type:'mañana',start:'06:00',end:'14:00',notes:''},
+      {id:102,staffId:2,dayIndex:0,type:'tarde', start:'14:00',end:'22:00',notes:''},
+      {id:103,staffId:3,dayIndex:1,type:'noche', start:'22:00',end:'06:00',notes:''},
+      {id:104,staffId:1,dayIndex:3,type:'tarde', start:'14:00',end:'22:00',notes:'Guardia'},
+      {id:105,staffId:2,dayIndex:5,type:'mañana',start:'06:00',end:'14:00',notes:''},
+    ]
+  },
+  ARBA02:{
+    staff:[
+      {id:11,name:'Roberto Silva',  role:'Supervisor',color:'#a78bfa'},
+      {id:12,name:'Lucía Fernández',role:'Operaria',  color:'#f472b6'},
+    ],
+    shifts:[
+      {id:201,staffId:11,dayIndex:1,type:'mañana',start:'06:00',end:'14:00',notes:''},
+      {id:202,staffId:12,dayIndex:2,type:'tarde', start:'14:00',end:'22:00',notes:''},
+      {id:203,staffId:11,dayIndex:4,type:'noche', start:'22:00',end:'06:00',notes:''},
+    ]
+  },
+  ARBA04:{
+    staff:[
+      {id:21,name:'Diego Ramos',  role:'Jefe de turno',color:'#fbbf24'},
+      {id:22,name:'Valeria Cruz', role:'Cajera',       color:'#34d399'},
+      {id:23,name:'Martín Pérez', role:'Seguridad',    color:'#fb7185'},
+    ],
+    shifts:[
+      {id:301,staffId:21,dayIndex:0,type:'mañana',start:'06:00',end:'14:00',notes:''},
+      {id:302,staffId:22,dayIndex:0,type:'tarde', start:'14:00',end:'22:00',notes:''},
+      {id:303,staffId:23,dayIndex:0,type:'noche', start:'22:00',end:'06:00',notes:''},
+      {id:304,staffId:21,dayIndex:2,type:'tarde', start:'14:00',end:'22:00',notes:''},
+      {id:305,staffId:23,dayIndex:4,type:'mañana',start:'06:00',end:'14:00',notes:''},
+    ]
+  }
+};
+
+/* ═══════════════════ STATE ═══════════════════ */
+let currentUser   = null;
+let isAdmin       = false;
+let currentSuc    = 'ARBA01';
+let currentView   = 'week';
+let currentDay    = 0;
+let currentWeekOff= 0;
+let currentMonth  = new Date();
+let filterQuery   = '';
+let editingStaffId= null;
+let editingShiftId= null;
+let selectedShiftType = null;
+let selectedColor = COLORS[0];
+let shiftPreset   = null;
+let nextStaffId   = 100;
+let nextShiftId   = 1000;
+let db            = {};  // {ARBA01:{staff,shifts}, ...}
+
+/* ═══════════════════ STORAGE ═══════════════════ */
+function saveDB(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify({db,nextStaffId,nextShiftId})); }catch(e){}
+}
+function loadDB(){
+  try{
+    const r=localStorage.getItem(LS_KEY);
+    if(r){ const d=JSON.parse(r); db=d.db; nextStaffId=d.nextStaffId; nextShiftId=d.nextShiftId; return; }
+  }catch(e){}
+  // deep clone defaults
+  db=JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+loadDB();
+
+/* ═══════════════════ AUTH ═══════════════════ */
+let selectedLoginUser='admin';
+
+function selectUser(type, el){
+  selectedLoginUser=type;
+  document.querySelectorAll('.user-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function doLogin(){
+  const pass=document.getElementById('loginPass').value;
+  const u=USERS[selectedLoginUser];
+  if(!u||pass!==u.pass){
+    document.getElementById('loginErr').textContent='Contraseña incorrecta';
+    document.getElementById('loginPass').style.borderColor='var(--danger)';
+    setTimeout(()=>{ document.getElementById('loginPass').style.borderColor=''; },1500);
+    return;
+  }
+  currentUser=selectedLoginUser;
+  isAdmin=(u.role==='admin');
+  document.getElementById('loginErr').textContent='';
+
+  // Update topbar
+  document.getElementById('topAvatar').textContent=u.name[0];
+  document.getElementById('topUserName').textContent=u.name;
+  document.getElementById('topRoleBadge').textContent=isAdmin?'Admin':'Viewer';
+  document.getElementById('topRoleBadge').className='badge-role '+(isAdmin?'admin':'viewer');
+  document.getElementById('adminActions').style.display=isAdmin?'flex':'none';
+  document.getElementById('sidebarAddBtn').style.display=isAdmin?'block':'none';
+  if(!isAdmin){
+    document.getElementById('lockBadge').innerHTML='<div class="viewer-lock">🔒 Modo lectura</div>';
+  }else{
+    document.getElementById('lockBadge').innerHTML='';
+  }
+
+  // Animate out login, in app
+  const ls=document.getElementById('loginScreen');
+  ls.classList.add('hidden');
+  setTimeout(()=>{ ls.style.display='none'; },500);
+  const app=document.getElementById('appShell');
+  app.classList.add('visible');
+  render();
+}
+function logout(){
+  document.getElementById('loginScreen').style.display='flex';
+  setTimeout(()=>{ document.getElementById('loginScreen').classList.remove('hidden'); },10);
+  document.getElementById('appShell').classList.remove('visible');
+  document.getElementById('loginPass').value='';
+  currentUser=null;
+}
+function goHome(){ setViewExternal('week'); }
+
+/* ═══════════════════ SUCURSAL ═══════════════════ */
+function setSucursal(suc, btn){
+  currentSuc=suc;
+  document.querySelectorAll('.suc-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const label={ARBA01:'ARBA 01',ARBA02:'ARBA 02',ARBA04:'ARBA 04'};
+  document.getElementById('sidebarSucLabel').textContent=label[suc];
+  filterQuery='';
+  if(document.getElementById('searchInput')) document.getElementById('searchInput').value='';
+  render();
+}
+
+function sucData(){ return db[currentSuc]; }
+function sucStaff(){ return sucData().staff; }
+function sucShifts(){ return sucData().shifts; }
+
+/* ═══════════════════ UTILS ═══════════════════ */
+function initials(n){ return n.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+function getStaff(id){ return sucStaff().find(s=>s.id===id); }
+function filteredStaff(){
+  if(!filterQuery) return sucStaff();
+  const q=filterQuery.toLowerCase();
+  return sucStaff().filter(s=>s.name.toLowerCase().includes(q)||s.role.toLowerCase().includes(q));
+}
+function shiftHours(sh){
+  const[h1,m1]=sh.start.split(':').map(Number);
+  const[h2,m2]=sh.end.split(':').map(Number);
+  let s=h1*60+m1, e=h2*60+m2;
+  if(e<=s) e+=1440;
+  return (e-s)/60;
+}
+function staffWeeklyHours(sid){ return sucShifts().filter(s=>s.staffId===sid).reduce((a,s)=>a+shiftHours(s),0); }
+function staffShiftCount(sid,type){ return sucShifts().filter(s=>s.staffId===sid&&s.type===type).length; }
+function totalHoursAll(){ return sucShifts().reduce((a,s)=>a+shiftHours(s),0); }
+function maxWeeklyHours(){ return Math.max(...sucStaff().map(s=>staffWeeklyHours(s.id)),1); }
+function calcCoverage(){
+  let c=0;
+  for(let d=0;d<7;d++) for(const t of['mañana','tarde','noche'])
+    if(sucShifts().some(s=>s.dayIndex===d&&s.type===t)) c++;
+  return Math.round((c/21)*100);
+}
+function getWeekDates(offset=0){
+  const now=new Date();
+  const day=now.getDay();
+  const mon=new Date(now);
+  mon.setDate(now.getDate()-(day===0?6:day-1)+offset*7);
+  return Array.from({length:7},(_,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i); return d; });
+}
+function formatDate(d){ return d.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}); }
+function isToday(d){ const n=new Date(); return d.getDate()===n.getDate()&&d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear(); }
+
+/* ═══════════════════ RENDER ═══════════════════ */
+function render(){
+  renderSidebar();
+  renderStatsBar();
+  const ca=document.getElementById('contentArea');
+  ca.className='content-area';
+  if(currentView==='week')      renderWeekView();
+  else if(currentView==='day')  renderDayView();
+  else if(currentView==='month') renderMonthView();
+  else if(currentView==='dashboard') renderDashboard();
+  updateLabels();
+}
+
+function renderSidebar(){
+  const list=document.getElementById('staffList');
+  const fs=filteredStaff();
+  if(!fs.length){
+    list.innerHTML=`<div style="padding:20px;text-align:center;color:var(--text3);font-size:.75rem;">Sin resultados</div>`;
+    return;
+  }
+  list.innerHTML=fs.map((s,i)=>{
+    const hrs=staffWeeklyHours(s.id);
+    return `<div class="staff-item anim-fade" style="animation-delay:${i*0.04}s" id="si-${s.id}" onclick="selectStaff(${s.id})">
+      <div class="staff-avatar" style="background:${s.color}22;color:${s.color}">${initials(s.name)}</div>
+      <div class="staff-info">
+        <div class="staff-name">${s.name}</div>
+        <div class="staff-role">${s.role}</div>
+      </div>
+      <div class="staff-hrs" style="color:${s.color}">${hrs.toFixed(0)}h</div>
+      ${isAdmin?`<div class="staff-actions">
+        <button class="icon-btn" onclick="event.stopPropagation();editStaff(${s.id})" title="Editar">✏️</button>
+        <button class="icon-btn del" onclick="event.stopPropagation();deleteStaff(${s.id})" title="Eliminar">🗑</button>
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function renderStatsBar(){
+  const bar=document.getElementById('statsBar');
+  const ss=sucShifts();
+  const man=ss.filter(s=>s.type==='mañana').length;
+  const tar=ss.filter(s=>s.type==='tarde').length;
+  const noc=ss.filter(s=>s.type==='noche').length;
+  bar.innerHTML=`
+    <div class="stat-chip">👥 Personal: <span class="val">&nbsp;${sucStaff().length}</span></div>
+    <div class="stat-chip">📋 Turnos: <span class="val">&nbsp;${ss.length}</span></div>
+    <div class="stat-chip">⏱ Total: <span class="val">&nbsp;${totalHoursAll().toFixed(0)}h</span></div>
+    <div class="stat-chip" style="color:var(--mañana)">🌅 Mañana: <span class="val">&nbsp;${man}</span></div>
+    <div class="stat-chip" style="color:var(--tarde)">☀️ Tarde: <span class="val">&nbsp;${tar}</span></div>
+    <div class="stat-chip" style="color:var(--noche)">🌙 Noche: <span class="val">&nbsp;${noc}</span></div>
+    <div class="stat-chip">⚡ Cobertura: <span class="val">&nbsp;${calcCoverage()}%</span></div>
+  `;
+}
+
+function updateLabels(){
+  const dates=getWeekDates(currentWeekOff);
+  document.getElementById('weekLabel').textContent=`${formatDate(dates[0])} — ${formatDate(dates[6])}`;
+  document.getElementById('monthLabel').textContent=
+    currentMonth.toLocaleDateString('es-AR',{month:'long',year:'numeric'}).replace(/^\w/,c=>c.toUpperCase());
+}
+
+/* ── WEEK VIEW ── */
+function renderWeekView(){
+  const ca=document.getElementById('contentArea');
+  const fs=filteredStaff();
+  const dates=getWeekDates(currentWeekOff);
+  if(!fs.length){ ca.innerHTML=emptyState(); return; }
+
+  let h=`<div class="week-grid stagger">`;
+  h+=`<div class="g-header staff-h">PERSONAL</div>`;
+  dates.forEach((d,i)=>{
+    const today=isToday(d);
+    h+=`<div class="g-header" style="${today?'color:var(--accent2)':''}">${DAYS_SHORT[i]}<br><small style="font-weight:400;color:var(--text3)">${formatDate(d)}</small></div>`;
+  });
+  h+=`<div class="g-header" style="text-align:center">HRS</div>`;
+
+  fs.forEach(s=>{
+    const wh=staffWeeklyHours(s.id);
+    h+=`<div class="g-staff-cell">
+      <div class="staff-avatar" style="background:${s.color}22;color:${s.color};width:26px;height:26px;font-size:.62rem">${initials(s.name)}</div>
+      <div><div style="font-size:.72rem;font-weight:600">${s.name}</div><div style="font-size:.58rem;color:var(--text3)">${s.role}</div></div>
+    </div>`;
+    for(let d=0;d<7;d++){
+      const ds=sucShifts().filter(sh=>sh.staffId===s.id&&sh.dayIndex===d);
+      const ro=!isAdmin?'readonly':'';
+      h+=`<div class="g-cell ${ro}" ${isAdmin?`onclick="openCellShiftModal(${s.id},${d})"`:''}">`;
+      if(!ds.length){ h+=`<span class="add-hint">+ turno</span>`; }
+      else{
+        ds.forEach(sh=>{
+          h+=`<div class="shift-chip ${sh.type}">
+            <span>${sh.start}–${sh.end}</span>
+            ${isAdmin?`<button class="shift-remove" onclick="event.stopPropagation();removeShift(${sh.id})">✕</button>`:''}
+          </div>`;
+        });
+        if(isAdmin) h+=`<span class="add-hint" style="font-size:.52rem">+ más</span>`;
+      }
+      h+=`</div>`;
+    }
+    h+=`<div class="g-total">
+      <div style="font-size:1rem;font-weight:800;color:${s.color}">${wh.toFixed(1)}</div>
+      <div style="font-size:.55rem;color:var(--text3);font-family:var(--mono)">h</div>
+    </div>`;
+  });
+  h+=`</div>`;
+  ca.innerHTML=h;
+}
+
+/* ── DAY VIEW ── */
+function renderDayView(){
+  const ca=document.getElementById('contentArea');
+  const fs=filteredStaff();
+  if(!fs.length){ ca.innerHTML=emptyState(); return; }
+  const turnos=['mañana','tarde','noche'];
+  const labels=['🌅 MAÑANA (06–14h)','☀️ TARDE (14–22h)','🌙 NOCHE (22–06h)'];
+  let h=`<div class="day-grid">`;
+  h+=`<div class="g-header staff-h">PERSONAL</div>`;
+  turnos.forEach((t,i)=>{ h+=`<div class="turno-h ${t}">${labels[i]}</div>`; });
+  fs.forEach(s=>{
+    h+=`<div class="g-staff-cell">
+      <div class="staff-avatar" style="background:${s.color}22;color:${s.color};width:26px;height:26px;font-size:.62rem">${initials(s.name)}</div>
+      <div><div style="font-size:.72rem;font-weight:600">${s.name}</div><div style="font-size:.58rem;color:var(--text3)">${s.role}</div></div>
+    </div>`;
+    turnos.forEach(t=>{
+      const ds=sucShifts().filter(sh=>sh.staffId===s.id&&sh.dayIndex===currentDay&&sh.type===t);
+      const ro=!isAdmin?'readonly':'';
+      h+=`<div class="day-cell ${ro}" ${isAdmin?`onclick="openCellShiftModal(${s.id},${currentDay},'${t}')"`:''}">`;
+      if(!ds.length){ h+=`<span class="add-hint">+ turno</span>`; }
+      else ds.forEach(sh=>{
+        h+=`<div class="shift-chip ${sh.type}">
+          <span>${sh.start}–${sh.end}${sh.notes?' · '+sh.notes:''}</span>
+          ${isAdmin?`<button class="shift-remove" onclick="event.stopPropagation();removeShift(${sh.id})">✕</button>`:''}
+        </div>`;
+      });
+      h+=`</div>`;
+    });
+  });
+  h+=`</div>`;
+  ca.innerHTML=h;
+}
+
+/* ── MONTH VIEW ── */
+function renderMonthView(){
+  const ca=document.getElementById('contentArea');
+  const y=currentMonth.getFullYear(), m=currentMonth.getMonth();
+  const first=new Date(y,m,1);
+  const last=new Date(y,m+1,0);
+  const startDay=first.getDay()===0?6:first.getDay()-1; // Mon=0
+  const totalDays=last.getDate();
+  const cells=startDay+totalDays;
+  const rows=Math.ceil(cells/7);
+
+  let h=`<div class="cal-grid">`;
+  ['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].forEach(d=>{
+    h+=`<div class="cal-day-header">${d}</div>`;
+  });
+
+  for(let i=0;i<rows*7;i++){
+    const dayNum=i-startDay+1;
+    const isOther=dayNum<1||dayNum>totalDays;
+    const date=new Date(y,m,dayNum);
+    const dow=(date.getDay()+6)%7; // Mon=0
+    const todayClass=isToday(date)&&!isOther?' today':'';
+    const otherClass=isOther?' other-month':'';
+    const roClass=!isAdmin?' readonly':'';
+
+    h+=`<div class="cal-day${todayClass}${otherClass}${roClass}" ${isAdmin&&!isOther?`onclick="openCellShiftModal(null,${dow})"`:''}">`;
+    if(!isOther){
+      h+=`<div class="cal-num${isToday(date)?' today-num':''}">`;
+      h+=isToday(date)?`<span>${dayNum}</span>`:dayNum;
+      h+=`</div>`;
+      // show shifts for that day-of-week
+      const dayShifts=sucShifts().filter(sh=>sh.dayIndex===dow);
+      const maxShow=3;
+      dayShifts.slice(0,maxShow).forEach(sh=>{
+        const s=getStaff(sh.staffId);
+        const name=s?s.name.split(' ')[0]:'?';
+        h+=`<div class="cal-shift-pill ${sh.type}" title="${s?s.name:''} — ${sh.type}">${name}</div>`;
+      });
+      if(dayShifts.length>maxShow) h+=`<div class="cal-more">+${dayShifts.length-maxShow} más</div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  ca.innerHTML=h;
+}
+
+/* ── DASHBOARD ── */
+function renderDashboard(){
+  const ca=document.getElementById('contentArea');
+  const totalH=totalHoursAll();
+  const avgH=sucStaff().length?(totalH/sucStaff().length).toFixed(1):0;
+  const cov=calcCoverage();
+  const man=sucShifts().filter(s=>s.type==='mañana').length;
+  const tar=sucShifts().filter(s=>s.type==='tarde').length;
+  const noc=sucShifts().filter(s=>s.type==='noche').length;
+  const dTotal=man+tar+noc||1;
+  const hoursPerDay=Array.from({length:7},(_,d)=>sucShifts().filter(s=>s.dayIndex===d).reduce((a,s)=>a+shiftHours(s),0));
+  const maxDH=Math.max(...hoursPerDay,1);
+  const maxH=maxWeeklyHours();
+  const sorted=[...sucStaff()].sort((a,b)=>staffWeeklyHours(b.id)-staffWeeklyHours(a.id));
+
+  /* KPIs */
+  let h=`<div class="dashboard">`;
+  h+=`<div class="kpi-grid stagger">
+    <div class="kpi-card" style="--kpi-color:var(--accent)">
+      <div class="kpi-icon">⏱</div>
+      <div class="kpi-val">${totalH.toFixed(0)}h</div>
+      <div class="kpi-label">Total horas semanales</div>
+      <div class="kpi-sub">Todas las sucursales: ${allSucHours().toFixed(0)}h globales</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--accent2)">
+      <div class="kpi-icon">👥</div>
+      <div class="kpi-val">${avgH}h</div>
+      <div class="kpi-label">Promedio por empleado</div>
+      <div class="kpi-sub">${sucStaff().length} empleados activos</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--success)">
+      <div class="kpi-icon">📋</div>
+      <div class="kpi-val">${sucShifts().length}</div>
+      <div class="kpi-label">Turnos asignados</div>
+      <div class="kpi-sub">Cobertura: ${cov}% de los slots</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--noche)">
+      <div class="kpi-icon">⚡</div>
+      <div class="kpi-val">${cov}%</div>
+      <div class="kpi-label">Cobertura semanal</div>
+      <div class="kpi-sub">${21-Math.round(cov*21/100)} slots sin cubrir</div>
+    </div>
+  </div>`;
+
+  /* Charts row: donut + bar + sucursales */
+  const donutData=[
+    {label:'Mañana (6-14h)',val:man,color:'var(--mañana)'},
+    {label:'Tarde (14-22h)',val:tar,color:'var(--tarde)'},
+    {label:'Noche (22-6h)', val:noc,color:'var(--noche)'},
+  ];
+
+  const barHTML=DAYS_SHORT.map((d,i)=>{
+    const hv=hoursPerDay[i];
+    const pct=((hv/maxDH)*100).toFixed(0);
+    return `<div class="bar-col">
+      <div class="bar-val">${hv>0?hv.toFixed(0)+'h':''}</div>
+      <div class="bar-fill" style="height:${pct}%;background:linear-gradient(to top,var(--accent),rgba(59,130,246,.4))"></div>
+      <div class="bar-label">${d}</div>
+    </div>`;
+  }).join('');
+
+  // Sucursales compare
+  const sucRows=SUCURSALES.map(suc=>{
+    const sh=db[suc].shifts.reduce((a,s)=>a+shiftHours(s),0);
+    const maxSH=Math.max(...SUCURSALES.map(s=>db[s].shifts.reduce((a,x)=>a+shiftHours(x),0)),1);
+    const pct=((sh/maxSH)*100).toFixed(0);
+    const col=SUC_COLORS[suc];
+    const label=suc.replace('ARBA','ARBA ');
+    return `<div class="suc-row">
+      <div class="suc-name" style="color:${col}">${label}</div>
+      <div class="suc-bar-track"><div class="suc-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+      <div class="suc-val">${sh.toFixed(0)}h</div>
+    </div>`;
+  }).join('');
+
+  h+=`<div class="dash-row three">
+    <div class="chart-card">
+      <div class="chart-title">Distribución por Turno</div>
+      <div class="donut-wrap">
+        ${buildDonut(donutData,dTotal)}
+        <div class="donut-legend">
+          ${donutData.map(d=>`
+            <div class="donut-legend-item">
+              <div class="donut-dot" style="background:${d.color}"></div>
+              <div>
+                <div style="font-weight:600;font-size:.72rem">${d.label}</div>
+                <div style="color:var(--text3);font-family:var(--mono);font-size:.62rem">${d.val} turno${d.val!==1?'s':''} · ${((d.val/dTotal)*100).toFixed(0)}%</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Horas por Día</div>
+      <div class="bar-chart">${barHTML}</div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Comparativa Sucursales</div>
+      <div class="suc-compare" style="margin-top:12px">${sucRows}</div>
+    </div>
+  </div>`;
+
+  /* Staff hours table */
+  h+=`<div>
+    <div class="chart-title">Horas por Empleado</div>
+    <div class="hours-table">
+      <div class="htable-header">
+        <div>EMPLEADO</div><div style="text-align:right">MAÑ</div>
+        <div style="text-align:right">TAR</div><div style="text-align:right">NOC</div>
+        <div style="text-align:right">TURNOS</div><div style="text-align:right">HORAS</div>
+      </div>
+      ${sorted.map(s=>{
+        const hrs=staffWeeklyHours(s.id);
+        const ma=staffShiftCount(s.id,'mañana');
+        const ta=staffShiftCount(s.id,'tarde');
+        const no=staffShiftCount(s.id,'noche');
+        const tot=ma+ta+no;
+        const pct=maxH>0?(hrs/maxH*100).toFixed(0):0;
+        return `<div class="htable-row">
+          <div>
+            <div style="display:flex;align-items:center;gap:7px">
+              <div style="width:7px;height:7px;border-radius:2px;background:${s.color};flex-shrink:0"></div>
+              <div>
+                <div style="font-size:.75rem;font-weight:600">${s.name}</div>
+                <div style="font-size:.6rem;color:var(--text3)">${s.role}</div>
+              </div>
+            </div>
+            <div class="hbar-wrap" style="margin-top:5px">
+              <div class="hbar-fill" style="width:${pct}%;background:${s.color}"></div>
+            </div>
+          </div>
+          <div class="hcell" style="color:var(--mañana)">${ma}</div>
+          <div class="hcell" style="color:var(--tarde)">${ta}</div>
+          <div class="hcell" style="color:var(--noche)">${no}</div>
+          <div class="hcell">${tot}</div>
+          <div class="hcell total">${hrs.toFixed(1)}h</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+
+  /* Coverage heatmap */
+  h+=`<div>
+    <div class="chart-title">Cobertura por Turno y Día</div>
+    <div class="chart-card" style="padding:14px">
+      <div class="cov-grid">
+        <div class="cov-header"></div>
+        ${DAYS_SHORT.map(d=>`<div class="cov-header">${d}</div>`).join('')}
+        ${['mañana','tarde','noche'].map(t=>{
+          const emoji=t==='mañana'?'🌅':t==='tarde'?'☀️':'🌙';
+          const col=`var(--${t})`;
+          let row=`<div class="cov-label" style="color:${col}">${emoji} ${t.charAt(0).toUpperCase()+t.slice(1)}</div>`;
+          for(let d=0;d<7;d++){
+            const cnt=sucShifts().filter(s=>s.dayIndex===d&&s.type===t).length;
+            const alpha=cnt===0?.06:Math.min(.15+cnt*.22,.92);
+            row+=`<div class="cov-cell" style="background:${col};opacity:${alpha};color:${cnt>0?'var(--bg)':'transparent'}">${cnt>0?cnt:''}</div>`;
+          }
+          return row;
+        }).join('')}
+      </div>
+    </div>
+  </div>`;
+
+  h+=`</div>`;
+  ca.innerHTML=h;
+}
+
+function allSucHours(){
+  return SUCURSALES.reduce((a,suc)=>a+db[suc].shifts.reduce((b,s)=>b+shiftHours(s),0),0);
+}
+
+function buildDonut(data,total){
+  const r=45,cx=55,cy=55,sw=16;
+  const circ=2*Math.PI*r;
+  let offset=0,circles='';
+  data.forEach(d=>{
+    const pct=d.val/total;
+    const dash=pct*circ,gap=circ-dash;
+    circles+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="${sw}"
+      stroke-dasharray="${dash} ${gap}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"
+      style="transition:stroke-dasharray .5s"/>`;
+    offset+=dash;
+  });
+  return `<svg width="110" height="110" viewBox="0 0 110 110" style="flex-shrink:0">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${sw}"/>
+    ${circles}
+    <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="14" font-weight="700" font-family="'Space Grotesk',sans-serif">${total}</text>
+    <text x="${cx}" y="${cy+14}" text-anchor="middle" dominant-baseline="middle" fill="var(--text3)" font-size="6" font-family="'DM Mono',monospace">TURNOS</text>
+  </svg>`;
+}
+
+function emptyState(){
+  return `<div class="empty-state"><div class="big">👤</div><p>Agregá personal para ver el horario</p></div>`;
+}
+
+/* ═══════════════════ VIEW CONTROLS ═══════════════════ */
+function setView(v,btn){
+  currentView=v;
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('dayTabsWrap').style.display=v==='day'?'flex':'none';
+  document.getElementById('weekNavWrap').style.display=(v==='week')?'flex':'none';
+  document.getElementById('monthNavWrap').style.display=(v==='month')?'flex':'none';
+  render();
+}
+function setViewExternal(v){
+  currentView=v;
+  document.querySelectorAll('.nav-tab').forEach(b=>{
+    if(b.textContent.includes('Semana')&&v==='week') b.classList.add('active');
+    else b.classList.remove('active');
+  });
+  render();
+}
+function setDay(idx,btn){
+  currentDay=idx;
+  document.querySelectorAll('.day-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+function changeWeek(d){ currentWeekOff+=d; render(); }
+function changeMonth(d){ currentMonth=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+d,1); render(); }
+function goToToday(){ currentWeekOff=0; currentMonth=new Date(); render(); }
+
+/* ═══════════════════ STAFF CRUD ═══════════════════ */
+function openAddStaffModal(){
+  if(!isAdmin) return;
+  editingStaffId=null;
+  document.getElementById('staffModalTitle').textContent='Nuevo Personal';
+  document.getElementById('staffName').value='';
+  document.getElementById('staffRole').value='';
+  selectedColor=COLORS[0];
+  renderColorPicker();
+  openModal('staffModal');
+}
+function editStaff(id){
+  if(!isAdmin) return;
+  const s=getStaff(id);
+  if(!s) return;
+  editingStaffId=id;
+  document.getElementById('staffModalTitle').textContent='Editar Personal';
+  document.getElementById('staffName').value=s.name;
+  document.getElementById('staffRole').value=s.role;
+  selectedColor=s.color;
+  renderColorPicker();
+  openModal('staffModal');
+}
+function renderColorPicker(){
+  document.getElementById('colorPicker').innerHTML=COLORS.map(c=>
+    `<div class="color-opt ${c===selectedColor?'selected':''}" style="background:${c}" onclick="pickColor('${c}')"></div>`
+  ).join('');
+}
+function pickColor(c){ selectedColor=c; renderColorPicker(); }
+function saveStaff(){
+  const name=document.getElementById('staffName').value.trim();
+  const role=document.getElementById('staffRole').value.trim();
+  if(!name){ showToast('Ingresá un nombre','error'); return; }
+  if(editingStaffId){
+    const s=getStaff(editingStaffId);
+    s.name=name; s.role=role||'Sin puesto'; s.color=selectedColor;
+    showToast('Personal actualizado ✓','success');
+  }else{
+    sucData().staff.push({id:nextStaffId++,name,role:role||'Sin puesto',color:selectedColor});
+    showToast('Personal agregado ✓','success');
+  }
+  saveDB(); closeModal('staffModal'); render();
+}
+function deleteStaff(id){
+  if(!isAdmin) return;
+  if(!confirm('¿Eliminar este empleado y todos sus turnos?')) return;
+  sucData().staff=sucData().staff.filter(s=>s.id!==id);
+  sucData().shifts=sucData().shifts.filter(s=>s.staffId!==id);
+  showToast('Personal eliminado','error');
+  saveDB(); render();
+}
+function selectStaff(id){
+  document.querySelectorAll('.staff-item').forEach(el=>el.classList.remove('active'));
+  const el=document.getElementById('si-'+id);
+  if(el) el.classList.add('active');
+}
+function filterStaff(q){ filterQuery=q; render(); }
+
+/* ═══════════════════ SHIFT CRUD ═══════════════════ */
+function openAddShiftModal(preset=null){
+  if(!isAdmin){ showToast('Sin permisos de edición','error'); return; }
+  shiftPreset=preset; editingShiftId=null;
+  document.getElementById('shiftModalTitle').textContent='Agregar Turno';
+  const sel=document.getElementById('shiftStaff');
+  sel.innerHTML='<option value="">— Seleccionar —</option>'+
+    sucStaff().map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  if(preset){
+    if(preset.staffId) sel.value=preset.staffId;
+    document.getElementById('shiftDay').value=preset.dayIndex||0;
+  } else {
+    document.getElementById('shiftDay').value=currentDay;
+  }
+  selectedShiftType=preset&&preset.type?preset.type:null;
+  document.querySelectorAll('.shift-option').forEach(el=>el.classList.remove('selected'));
+  if(selectedShiftType){
+    document.querySelector(`.shift-option.${selectedShiftType}`)?.classList.add('selected');
+    document.getElementById('shiftStart').value=SHIFT_DEF[selectedShiftType].start;
+    document.getElementById('shiftEnd').value=SHIFT_DEF[selectedShiftType].end;
+  }else{
+    document.getElementById('shiftStart').value='';
+    document.getElementById('shiftEnd').value='';
+  }
+  document.getElementById('shiftNotes').value='';
+  openModal('shiftModal');
+}
+function openCellShiftModal(staffId,dayIndex,type=null){
+  openAddShiftModal({staffId,dayIndex,type});
+}
+function selectShiftType(type,el){
+  selectedShiftType=type;
+  document.querySelectorAll('.shift-option').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('shiftStart').value=SHIFT_DEF[type].start;
+  document.getElementById('shiftEnd').value=SHIFT_DEF[type].end;
+}
+function saveShift(){
+  const staffId=parseInt(document.getElementById('shiftStaff').value);
+  const dayIndex=parseInt(document.getElementById('shiftDay').value);
+  const start=document.getElementById('shiftStart').value;
+  const end=document.getElementById('shiftEnd').value;
+  const notes=document.getElementById('shiftNotes').value.trim();
+  if(!staffId){ showToast('Seleccioná un empleado','error'); return; }
+  if(!selectedShiftType){ showToast('Seleccioná un turno','error'); return; }
+  if(!start||!end){ showToast('Ingresá horario','error'); return; }
+  const conflict=sucShifts().find(s=>s.staffId===staffId&&s.dayIndex===dayIndex&&s.type===selectedShiftType);
+  if(conflict){ showToast('Ya existe ese turno para este empleado ese día','error'); return; }
+  sucData().shifts.push({id:nextShiftId++,staffId,dayIndex,type:selectedShiftType,start,end,notes});
+  showToast('Turno agregado ✓','success');
+  saveDB(); closeModal('shiftModal'); render();
+}
+function removeShift(id){
+  if(!isAdmin) return;
+  sucData().shifts=sucData().shifts.filter(s=>s.id!==id);
+  showToast('Turno eliminado','error');
+  saveDB(); render();
+}
+
+/* ═══════════════════ IMPORT ═══════════════════ */
+function importFile(event){
+  if(!isAdmin) return;
+  const file=event.target.files[0];
+  if(!file) return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){
+    const r=new FileReader();
+    r.onload=e=>parseCSV(e.target.result);
+    r.readAsText(file);
+  }else{
+    const r=new FileReader();
+    r.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'binary'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const data=XLSX.utils.sheet_to_json(ws,{header:1});
+        parseSheetData(data);
+      }catch(err){ showToast('Error al leer el archivo','error'); }
+    };
+    r.readAsBinaryString(file);
+  }
+  event.target.value='';
+}
+function parseCSV(text){
+  const rows=text.trim().split('\n').map(r=>r.split(',').map(c=>c.trim().replace(/^"|"$/g,'')));
+  parseSheetData(rows);
+}
+function parseSheetData(rows){
+  if(rows.length<2){ showToast('Archivo vacío','error'); return; }
+  const headers=rows[0].map(h=>h.toLowerCase().replace(/\s+/g,''));
+  let added=0,errors=0;
+  for(let i=1;i<rows.length;i++){
+    const row=rows[i];
+    if(!row||row.every(c=>!c)) continue;
+    const get=(keys)=>{
+      for(const k of keys){
+        const idx=headers.findIndex(h=>h.includes(k));
+        if(idx!==-1&&row[idx]) return row[idx].toString().trim();
+      } return '';
+    };
+    const name=get(['nombre','name']);
+    const role=get(['puesto','rol','role']);
+    const dayStr=get(['dia','día','day']);
+    const turno=get(['turno','shift','tipo']);
+    const start=get(['inicio','start','desde']);
+    const end=get(['fin','end','hasta']);
+    const notes=get(['nota','note','obs']);
+    if(!name){ errors++; continue; }
+    let member=sucData().staff.find(s=>s.name.toLowerCase()===name.toLowerCase());
+    if(!member){
+      member={id:nextStaffId++,name,role:role||'Importado',color:COLORS[nextStaffId%COLORS.length]};
+      sucData().staff.push(member);
+    }else if(role){ member.role=role; }
+    if(dayStr){
+      const dayIdx=DAYS.findIndex(d=>d.toLowerCase().includes(dayStr.toLowerCase().slice(0,3)));
+      if(dayIdx!==-1&&turno){
+        const type=turno.toLowerCase().includes('man')||turno.toLowerCase().includes('mañ')?'mañana':
+                   turno.toLowerCase().includes('tar')?'tarde':
+                   turno.toLowerCase().includes('noc')?'noche':null;
+        if(type){
+          const s2=start||SHIFT_DEF[type].start;
+          const e2=end||SHIFT_DEF[type].end;
+          sucData().shifts.push({id:nextShiftId++,staffId:member.id,dayIndex:dayIdx,type,start:s2,end:e2,notes:notes||''});
+          added++;
+        }
+      }
+    }else{ added++; }
+  }
+  showToast(`Importado: ${added} registros${errors?`, ${errors} errores`:''}`,added>0?'success':'error');
+  saveDB(); render();
+}
+
+/* ═══════════════════ EXPORT PDF ═══════════════════ */
+function exportPDF(){
+  const sucLabel=currentSuc.replace('ARBA','ARBA ');
+  const dates=getWeekDates(currentWeekOff);
+  const weekStr=`${formatDate(dates[0])} — ${formatDate(dates[6])}`;
+  const fs=sucStaff();
+  const ss=sucShifts();
+
+  // Build printable HTML
+  const shiftColor={mañana:'#b45309',tarde:'#0369a1',noche:'#6d28d9'};
+  const shiftBg={mañana:'#fef3c7',tarde:'#e0f2fe',noche:'#ede9fe'};
+
+  let rows=fs.map(s=>{
+    let cells=`<td style="padding:6px 10px;font-size:11px;font-weight:600;white-space:nowrap">${s.name}<br><span style="font-weight:400;color:#666;font-size:10px">${s.role}</span></td>`;
+    for(let d=0;d<7;d++){
+      const ds=ss.filter(sh=>sh.staffId===s.id&&sh.dayIndex===d);
+      let inner=ds.map(sh=>`<div style="background:${shiftBg[sh.type]};color:${shiftColor[sh.type]};border-radius:4px;padding:2px 5px;font-size:9px;font-weight:600;margin-bottom:2px">${sh.start}–${sh.end}</div>`).join('');
+      cells+=`<td style="padding:4px;vertical-align:top;border:1px solid #e5e7eb">${inner||'—'}</td>`;
+    }
+    const hrs=staffWeeklyHours(s.id);
+    cells+=`<td style="padding:6px;text-align:center;font-weight:700;font-size:12px;color:#1d4ed8">${hrs.toFixed(1)}h</td>`;
+    return `<tr style="border-bottom:1px solid #f3f4f6">${cells}</tr>`;
+  }).join('');
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Horario ${sucLabel} — ${weekStr}</title>
+<style>
+  body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:20px;color:#1e293b;background:#fff;}
+  h1{font-size:18px;margin:0 0 4px;} h2{font-size:13px;font-weight:400;color:#64748b;margin:0 0 16px;}
+  table{width:100%;border-collapse:collapse;font-size:11px;}
+  th{background:#1e293b;color:#fff;padding:8px;text-align:center;font-size:10px;letter-spacing:.05em;}
+  th:first-child{text-align:left;}
+  tr:nth-child(even){background:#f8fafc;}
+  .footer{margin-top:16px;font-size:10px;color:#94a3b8;}
+  @media print{body{padding:10px;}@page{margin:1cm;}}
+</style></head>
+<body>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #e2e8f0">
+  <div>
+    <h1>📋 Horario Semanal — ${sucLabel}</h1>
+    <h2>Semana: ${weekStr} · Total: ${totalHoursAll().toFixed(0)}h · Personal: ${fs.length}</h2>
+  </div>
+  <div style="font-size:11px;color:#64748b;text-align:right">
+    Generado: ${new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'long',year:'numeric'})}<br>
+    TurnoMGR PRO — ARBA
+  </div>
+</div>
+<table>
+  <thead><tr>
+    <th style="text-align:left">PERSONAL</th>
+    ${DAYS.map(d=>`<th>${d.toUpperCase()}</th>`).join('')}
+    <th>TOTAL</th>
+  </tr></thead>
+  <tbody>${rows}</tbody>
+</table>
+<div class="footer">
+  Mañana 06:00–14:00 · Tarde 14:00–22:00 · Noche 22:00–06:00<br>
+  Cobertura semanal: ${calcCoverage()}% — Turnos asignados: ${ss.length}
+</div>
+</body></html>`;
+
+  const win=window.open('','_blank','width=1000,height=700');
+  win.document.write(html);
+  win.document.close();
+  setTimeout(()=>win.print(),400);
+  showToast('PDF listo para imprimir ✓','success');
+}
+
+/* ═══════════════════ RESET ═══════════════════ */
+function resetAll(){
+  if(!isAdmin) return;
+  if(!confirm('¿Borrar todos los datos? Esta acción no se puede deshacer.')) return;
+  localStorage.removeItem(LS_KEY);
+  db=JSON.parse(JSON.stringify(DEFAULT_DATA));
+  nextStaffId=100; nextShiftId=1000;
+  showToast('Datos restablecidos','success');
+  render();
+}
+
+/* ═══════════════════ MODAL ═══════════════════ */
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(el=>{
+  el.addEventListener('click',e=>{ if(e.target===el) closeModal(el.id); });
+});
+
+/* ═══════════════════ TOAST ═══════════════════ */
+let toastTimer;
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.textContent=(type==='success'?'✓ ':type==='error'?'✕ ':'ℹ ')+msg;
+  t.className=`toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
